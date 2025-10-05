@@ -1,19 +1,26 @@
 const express = require('express');
 const fetch = require('node-fetch');
-const cors = require('cors'); // Necessário para permitir que seu frontend chame o proxy
+const cors = require('cors'); // <--- ESSENCIAL
 
 const app = express();
 const port = process.env.PORT || 3000;
 const TEMPMAIL_API_BASE = 'https://api.tempmail.lol/v2';
 
-// Permite requisições de qualquer origem (seu frontend no Netlify ou onde ele estiver)
+// Garante que o CORS seja aplicado *antes* de qualquer rota.
+// Isto permite que o seu frontend (Netlify) acesse o seu backend (Render).
 app.use(cors()); 
-app.use(express.json()); // Middleware para analisar o corpo JSON nas requisições POST
 
-// 1. Endpoint para CRIAR EMAIL (POST /api/create-mail)
+// Middleware para analisar o corpo JSON nas requisições POST
+app.use(express.json()); 
+
+// Rota de teste simples
+app.get('/', (req, res) => {
+    res.send('Proxy do Nasci15k Temp Mail está ativo.');
+});
+
+// Endpoint para CRIAR EMAIL (POST /api/create-mail)
 app.post('/api/create-mail', async (req, res) => {
     try {
-        // Recebe o prefixo opcional do seu frontend
         const { prefix } = req.body;
         
         const apiBody = prefix ? { prefix: prefix } : {};
@@ -29,7 +36,7 @@ app.post('/api/create-mail', async (req, res) => {
 
         const data = await response.json();
         
-        // Retorna o resultado para o seu frontend
+        // Retorna a resposta da API para o seu frontend
         res.status(response.status).json(data);
 
     } catch (error) {
@@ -38,10 +45,9 @@ app.post('/api/create-mail', async (req, res) => {
     }
 });
 
-// 2. Endpoint para VERIFICAR EMAILS (GET /api/check-mail)
+// Endpoint para VERIFICAR EMAILS (GET /api/check-mail?token=...)
 app.get('/api/check-mail', async (req, res) => {
     try {
-        // Recebe o token como parâmetro de consulta do seu frontend
         const { token } = req.query;
 
         if (!token) {
@@ -62,7 +68,6 @@ app.get('/api/check-mail', async (req, res) => {
     }
 });
 
-// Inicia o servidor
 app.listen(port, () => {
   console.log(`Proxy server rodando na porta ${port}`);
 });
