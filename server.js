@@ -1,26 +1,25 @@
 const express = require('express');
-const fetch = require('node-fetch');
-const cors = require('cors'); // Necessário para permitir que seu frontend chame o proxy
+// Certifique-se de que a versão de node-fetch que você usa é a correta para seu Node.js (v2.6.1 está no seu package.json)
+const fetch = require('node-fetch'); 
+const cors = require('cors'); 
 
 const app = express();
 const port = process.env.PORT || 3000;
 const TEMPMAIL_API_BASE = 'https://api.tempmail.lol/v2';
-// Variável de ambiente para a chave de API (necessária para endpoints Premium/Custom)
+
+// 🛑 NOVIDADE: LÊ A CHAVE DE API DA VARIÁVEL DE AMBIENTE DO RENDER
 const API_KEY = process.env.TEMPMAIL_API_KEY; 
 
-// Permite requisições de qualquer origem (seu frontend no Netlify ou onde ele estiver)
+// Permite requisições de qualquer origem
 app.use(cors()); 
-app.use(express.json()); // Middleware para analisar o corpo JSON nas requisições POST
+app.use(express.json());
 
 // 1. Endpoint para CRIAR EMAIL (POST /api/create-mail)
 app.post('/api/create-mail', async (req, res) => {
     try {
-        // Recebe o prefixo opcional do seu frontend
         const { prefix } = req.body;
-        
         const apiBody = prefix ? { prefix: prefix } : {};
         
-        // Chama a API REAL (isto é feito do servidor Render, sem problemas de CORS)
         const response = await fetch(`${TEMPMAIL_API_BASE}/inbox/create`, {
             method: 'POST',
             headers: {
@@ -30,8 +29,6 @@ app.post('/api/create-mail', async (req, res) => {
         });
 
         const data = await response.json();
-        
-        // Retorna o resultado para o seu frontend
         res.status(response.status).json(data);
 
     } catch (error) {
@@ -43,19 +40,15 @@ app.post('/api/create-mail', async (req, res) => {
 // 2. Endpoint para VERIFICAR EMAILS (GET /api/check-mail)
 app.get('/api/check-mail', async (req, res) => {
     try {
-        // Recebe o token como parâmetro de consulta do seu frontend
         const { token } = req.query;
 
         if (!token) {
             return res.status(400).json({ error: 'Token é obrigatório.' });
         }
         
-        // Chama a API REAL
         const response = await fetch(`${TEMPMAIL_API_BASE}/inbox?token=${token}`);
 
         const data = await response.json();
-        
-        // Retorna o resultado para o seu frontend
         res.status(response.status).json(data);
 
     } catch (error) {
@@ -64,14 +57,13 @@ app.get('/api/check-mail', async (req, res) => {
     }
 });
 
-// 🚨 NOVO ENDPOINT DE PROXY PARA REGISTRO DE DOMÍNIO 🚨
-// 3. Endpoint para REGISTRAR DOMÍNIO PERSONALIZADO (POST /api/custom-domain)
+// 3. 🚨 ENDPOINT CORRIGIDO PARA DOMÍNIO PERSONALIZADO (POST /api/custom-domain) 🚨
 app.post('/api/custom-domain', async (req, res) => {
     const { domain } = req.body;
 
+    // 🛑 CHECAGEM DA CHAVE DE API
     if (!API_KEY) {
-        // A API TempMail.lol requer uma chave para endpoints customizados.
-        return res.status(500).json({ error: 'Chave de API TempMail não configurada no servidor (TEMPMAIL_API_KEY). Necessária para esta função.' });
+        return res.status(500).json({ error: 'Chave de API TempMail não configurada (TEMPMAIL_API_KEY). Necessária para esta função.' });
     }
 
     if (!domain) {
@@ -79,12 +71,11 @@ app.post('/api/custom-domain', async (req, res) => {
     }
 
     try {
-        // Proxy para POST /v2/custom
         const apiResponse = await fetch(`${TEMPMAIL_API_BASE}/custom`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                // Envia a chave de API do Render para a API do TempMail
+                // 🛑 ENVIA A CHAVE DE API COMO TOKEN BEARER
                 'Authorization': `Bearer ${API_KEY}` 
             },
             body: JSON.stringify({ domain: domain })
@@ -92,6 +83,8 @@ app.post('/api/custom-domain', async (req, res) => {
 
         // Repassa o status e o corpo da resposta da API para o front-end
         const data = await apiResponse.json();
+        
+        // Se a API retornar um erro (ex: 401 Unauthorized), repassamos o erro e o status.
         res.status(apiResponse.status).json(data);
 
     } catch (error) {
@@ -99,7 +92,6 @@ app.post('/api/custom-domain', async (req, res) => {
         res.status(500).json({ error: 'Erro interno do servidor ao tentar registrar o domínio.' });
     }
 });
-// 🚨 FIM DO NOVO ENDPOINT 🚨
 
 
 // Inicia o servidor
